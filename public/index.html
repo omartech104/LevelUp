@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LevelUp - Gamer Registry</title>
+    <style>
+      :root {
+        --primary: #6366f1;
+        --secondary: #4f46e5;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #1e293b;
+      }
+
+      body {
+        font-family: 'Inter', system-ui, sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        margin: 0;
+        display: flex;
+        justify-content: center;
+        padding: 40px 20px;
+      }
+
+      .app-container {
+        width: 100%;
+        max-width: 600px;
+      }
+
+      .section {
+        background: var(--card);
+        padding: 24px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        margin-bottom: 24px;
+      }
+
+      h2 {
+        margin-top: 0;
+        font-size: 1.25rem;
+        border-bottom: 2px solid #f1f5f9;
+        padding-bottom: 10px;
+      }
+
+      .form-group {
+        margin-bottom: 15px;
+      }
+      label {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+        margin-bottom: 5px;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        font-size: 1rem;
+        box-sizing: border-box;
+      }
+
+      button {
+        width: 100%;
+        padding: 12px;
+        background: var(--primary);
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      button:hover {
+        background: var(--secondary);
+      }
+
+      .search-box {
+        display: flex;
+        gap: 10px;
+      }
+      .search-box input {
+        flex: 1;
+      }
+      .search-box button {
+        width: auto;
+        padding: 10px 20px;
+        background: #334155;
+      }
+
+      .user-card {
+        background: #f1f5f9;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-left: 4px solid var(--primary);
+      }
+
+      .badge {
+        background: #dbeafe;
+        color: #1e40af;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      #searchResult {
+        margin-top: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="section">
+        <h2>🔍 Search Player</h2>
+        <div class="search-box">
+          <input type="text" id="searchName" placeholder="Enter username..." />
+          <button onclick="searchUser()">Search</button>
+        </div>
+        <div id="searchResult"></div>
+      </div>
+
+      <div class="section">
+        <h2>➕ Register New Gamer</h2>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="username" placeholder="e.g. GhostRider" />
+        </div>
+        <div style="display: flex; gap: 15px">
+          <div class="form-group" style="flex: 1">
+            <label>Start Level</label>
+            <input type="number" id="level" value="1" />
+          </div>
+          <div class="form-group" style="flex: 1">
+            <label>Rank</label>
+            <select id="rank">
+              <option>Novice</option>
+              <option>Hunter</option>
+              <option>Warrior</option>
+              <option>Ghost</option>
+            </select>
+          </div>
+        </div>
+        <button onclick="createUser()">Create Player & Profile</button>
+      </div>
+
+      <div class="section">
+        <h2>🌎 Global Leaderboard</h2>
+        <div id="userList"></div>
+      </div>
+    </div>
+
+    <script>
+      const BASE_URL = 'http://localhost:3000/users';
+
+      // 1. Fetch all users from NestJS
+      async function loadUsers() {
+        try {
+          const res = await fetch(BASE_URL);
+          const users = await res.json();
+          const list = document.getElementById('userList');
+          list.innerHTML = users.length
+            ? ''
+            : '<p>No players registered yet.</p>';
+
+          users.forEach((u) => {
+            list.innerHTML += `
+                    <div class="user-card">
+                        <div>
+                            <div style="font-weight: bold;">@${u.username}</div>
+                            <div style="font-size: 0.8rem; color: #64748b;">Level ${u.profile.level}</div>
+                        </div>
+                        <span class="badge">${u.profile.rank}</span>
+                    </div>
+                `;
+          });
+        } catch (e) {
+          console.error('Load error', e);
+        }
+      }
+
+      // 2. Create user with 1:1 nested profile
+      async function createUser() {
+        const username = document.getElementById('username').value;
+        const level = parseInt(document.getElementById('level').value);
+        const rank = document.getElementById('rank').value;
+
+        if (!username) return alert('Username required!');
+
+        const response = await fetch(BASE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username,
+            profile: { level, rank },
+          }),
+        });
+
+        if (response.ok) {
+          document.getElementById('username').value = '';
+          loadUsers();
+        } else {
+          alert('Error: Likely duplicate username');
+        }
+      }
+
+      // 3. Search user by username param
+      async function searchUser() {
+        const name = document.getElementById('searchName').value;
+        const resultDiv = document.getElementById('searchResult');
+        if (!name) return;
+
+        try {
+          const res = await fetch(`${BASE_URL}/search/${name}`);
+          if (!res.ok) throw new Error();
+
+          const u = await res.json();
+          resultDiv.innerHTML = `
+                <div class="user-card" style="border-left-color: #eab308; background: #fefce8;">
+                    <div>
+                        <div style="font-weight: bold;">Found: @${u.username}</div>
+                        <div style="font-size: 0.8rem;">Current Level: ${u.profile.level}</div>
+                    </div>
+                    <span class="badge" style="background:#fef08a; color:#854d0e">${u.profile.rank}</span>
+                </div>
+            `;
+        } catch (e) {
+          resultDiv.innerHTML =
+            '<p style="color:red; font-size:0.8rem;">Player not found.</p>';
+        }
+      }
+
+      // Initial load
+      loadUsers();
+    </script>
+  </body>
+</html>
